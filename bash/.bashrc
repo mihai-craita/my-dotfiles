@@ -119,7 +119,6 @@ setup_bash_completion
 
 # Check if bash-completion loaded successfully (only show once)
 if [[ -n "${BASH_COMPLETION_VERSINFO:-}" && -z "${BASH_COMPLETION_ANNOUNCED:-}" ]]; then
-    echo "Bash completion v${BASH_COMPLETION_VERSINFO[0]}.${BASH_COMPLETION_VERSINFO[1]} loaded successfully"
     export BASH_COMPLETION_ANNOUNCED=1
 fi
 # }}

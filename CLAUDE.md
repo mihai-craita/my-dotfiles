@@ -81,6 +81,16 @@ Language servers must be installed separately (e.g., `npm i -g intelephense` for
 - 1-indexed windows and panes
 - Custom status bar with session name and window list
 
+## Scripts (`bin` package)
+
+**Deploy:** `stow bin` links `bin/.local/bin/*` into `~/.local/bin` (on PATH via `.profile`).
+
+- `copy` - `cat file | copy` or `copy file...` puts text on the clipboard. Over SSH it uses
+  OSC 52 (via `tmux load-buffer -w` inside tmux ≥ 3.2), so the text reaches the local machine's
+  clipboard. Locally it uses pbcopy / clip.exe (WSL, Git Bash) / wl-copy / xclip / xsel.
+  `COPY_METHOD=osc52` forces the escape sequence. tmux needs `set-clipboard on` plus the
+  `Ms` terminal-override in `.tmux.conf`.
+
 ## Wezterm Configuration
 
 **File:** wezterm/.config/wezterm/wezterm.lua

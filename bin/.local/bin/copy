@@ -1,0 +1,94 @@
+#!/bin/sh
+#
+# copy — put stdin (or the given files) on the clipboard, wherever you are.
+#
+#   cat file.txt | copy
+#   copy file1.txt file2.txt
+#   git diff | copy
+#
+# Over SSH it uses OSC 52, so the text lands on the clipboard of the machine
+# you are typing on (Windows Terminal, WezTerm, iTerm2, Alacritty, kitty...).
+# Locally it uses the native tool: pbcopy, clip.exe, wl-copy, xclip or xsel.
+#
+# Set COPY_METHOD=osc52 to force the terminal escape sequence.
+
+set -eu
+
+has() { command -v "$1" >/dev/null 2>&1; }
+
+base64_oneline() {
+    if has base64; then
+        base64 | tr -d '\r\n'
+    elif has openssl; then
+        openssl base64 -A
+    else
+        echo "copy: need base64 or openssl for OSC 52" >&2
+        exit 1
+    fi
+}
+
+tmux_supports_load_buffer_w() {
+    version=$(tmux -V 2>/dev/null | sed 's/[^0-9.]//g')
+    major=${version%%.*}
+    minor=${version#*.}
+    minor=${minor%%.*}
+    [ "${major:-0}" -gt 3 ] || { [ "${major:-0}" -eq 3 ] && [ "${minor:-0}" -ge 2 ]; }
+}
+
+copy_osc52() {
+    if [ -n "${TMUX:-}" ] && tmux_supports_load_buffer_w; then
+        tmux load-buffer -w -
+        return
+    fi
+
+    payload=$(base64_oneline)
+    esc=$(printf '\033')
+    osc="${esc}]52;c;${payload}$(printf '\a')"
+
+    if [ -n "${TMUX:-}" ]; then
+        osc="${esc}Ptmux;${esc}${osc}${esc}\\"
+    elif [ -n "${STY:-}" ]; then
+        osc="${esc}P${osc}${esc}\\"
+    fi
+
+    printf '%s' "$osc" >/dev/tty
+}
+
+copy_windows() {
+    if has iconv; then
+        { printf '\377\376'; iconv -f UTF-8 -t UTF-16LE; } | clip.exe
+    else
+        clip.exe
+    fi
+}
+
+copy_local() {
+    case "$(uname -s)" in
+        Darwin*)
+            has pbcopy && { pbcopy; return; } ;;
+        MINGW* | MSYS* | CYGWIN*)
+            has clip.exe && { copy_windows; return; } ;;
+    esac
+
+    if has clip.exe && grep -qi microsoft /proc/version 2>/dev/null; then
+        copy_windows
+    elif [ -n "${WAYLAND_DISPLAY:-}" ] && has wl-copy; then
+        wl-copy
+    elif [ -n "${DISPLAY:-}" ] && has xclip; then
+        xclip -selection clipboard
+    elif [ -n "${DISPLAY:-}" ] && has xsel; then
+        xsel --clipboard --input
+    else
+        copy_osc52
+    fi
+}
+
+is_ssh_session() {
+    [ -n "${SSH_CONNECTION:-}" ] || [ -n "${SSH_TTY:-}" ] || [ -n "${SSH_CLIENT:-}" ]
+}
+
+if [ "${COPY_METHOD:-}" = "osc52" ] || is_ssh_session; then
+    cat "$@" | copy_osc52
+else
+    cat "$@" | copy_local
+fi

@@ -8,6 +8,11 @@
 # These are bash-specific configurations
 #
 #
+
+# Non-interactive shells (scripts, scp, Claude Code) skip the rest:
+# bind, `make -qp` completion and ssh-add are interactive-only and can hang them.
+[[ $- != *i* ]] && return
+
 bind "set enable-bracketed-paste on"
 
 # History search with arrow keys
